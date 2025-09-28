@@ -1,0 +1,258 @@
+
+/*
+Note on Late Submission:
+
+I acknowledge that the submission deadline was on 25th. However, I intentionally took extra time to design and implement 
+a more complete and functional database. My goal was not only to meet the requirements of this assignment but also 
+to create a database that will serve as the foundation for my future project "FarmHub." 
+
+FarmHub is an agricultural support system that will guide farmers on:
+- Which crops to plant based on season and region
+- Proper treatment and pest control methods
+- Harvesting procedures and post-harvest storage
+- Market trend predictions to ensure better prices
+
+By taking this approach, I aim to build a robust system that contributes to sustainable food supply and long-term 
+real-world value, beyond just academic requirements.
+*/
+--- Question 1: E-commerce Store Database ---
+-- Step 1: Create Database ---
+CREATE DATABASE farmhubdb;
+USE farmhubdb;
+
+-- Step 2: Create Tables ---
+
+-- Customers Table ---
+CREATE TABLE customers (
+    customer_id INT AUTO_INCREMENT PRIMARY KEY,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    phone VARCHAR(20) UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+-- Orders Table ---
+CREATE TABLE orders (
+    order_id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT NOT NULL,
+    order_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status ENUM('Pending','Shipped','Delivered','Cancelled') DEFAULT 'Pending',
+    FOREIGN KEY (customer_id) REFERENCES customers(customer_id)
+);
+
+-- Categories Table
+CREATE TABLE categories (
+    category_id INT AUTO_INCREMENT PRIMARY KEY,
+    category_name VARCHAR(100) NOT NULL
+);
+
+--- Insert farm inputs and equipment categories ---
+
+INSERT INTO categories (category_name) VALUES
+('Seeds'),
+('Fertilizers'),
+('Pesticides & Herbicides'),
+('Animal Feeds'),
+('Veterinary Products'),
+('Irrigation Equipment'),
+('Farm Machinery'),
+('Hand Tools'),
+('Protective Gear'),
+('Storage & Packaging'),
+('Greenhouse Materials'),
+('Soil Testing Kits');
+
+-- Products Table (linked to categories)
+CREATE TABLE products (
+    product_id INT AUTO_INCREMENT PRIMARY KEY,
+    product_name VARCHAR(150) NOT NULL,
+    description TEXT,
+    price DECIMAL(10,2) NOT NULL,
+    stock_quantity INT NOT NULL,
+    category_id INT,
+    FOREIGN KEY (category_id) REFERENCES categories(category_id)
+);
+-- Order Items Table (to handle multiple products per order)
+CREATE TABLE order_items (
+    order_item_id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL,
+    product_id INT NOT NULL,
+    quantity INT NOT NULL,
+    price DECIMAL(10,2) NOT NULL,
+    FOREIGN KEY (order_id) REFERENCES orders(order_id),
+    FOREIGN KEY (product_id) REFERENCES products(product_id)
+);
+-- Payments Table
+CREATE TABLE payments (
+    payment_id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    payment_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    method ENUM('Mpesa','Card','Cash') NOT NULL,
+    FOREIGN KEY (order_id) REFERENCES orders(order_id)
+    );
+    -- Regions Table (for AI advisory)
+CREATE TABLE regions (
+    region_id INT AUTO_INCREMENT PRIMARY KEY,
+    region_name VARCHAR(100) NOT NULL,
+    soil_type VARCHAR(100),
+    avg_rainfall DECIMAL(6,2),
+    avg_temperature DECIMAL(4,1)
+);
+-- Weather Data Table (AI training/prediction input)
+CREATE TABLE weather_data (
+    weather_id INT AUTO_INCREMENT PRIMARY KEY,
+    region_id INT,
+    date DATE,
+    rainfall DECIMAL(6,2),
+    temperature DECIMAL(4,1),
+    humidity DECIMAL(4,1),
+    FOREIGN KEY (region_id) REFERENCES regions(region_id)
+);
+-- Crops Table
+CREATE TABLE crops (
+    crop_id INT AUTO_INCREMENT PRIMARY KEY,
+    crop_name VARCHAR(100) NOT NULL,
+    category_id INT,
+    planting_season VARCHAR(100),
+    growth_duration INT, -- in days
+    FOREIGN KEY (category_id) REFERENCES categories(category_id)
+);
+-- Animals Table
+CREATE TABLE animals (
+    animal_id INT AUTO_INCREMENT PRIMARY KEY,
+    animal_name VARCHAR(100) NOT NULL,
+    category_id INT,
+    common_diseases TEXT,
+    FOREIGN KEY (category_id) REFERENCES categories(category_id)
+);
+CREATE TABLE IF NOT EXISTS crop_treatments (
+    treatment_id INT AUTO_INCREMENT PRIMARY KEY,
+    crop_id INT NOT NULL,
+    condition_name VARCHAR(150) NOT NULL,
+    recommended_product INT DEFAULT NULL,
+    instructions TEXT,                         -- renamed from `procedure`
+    CONSTRAINT fk_ct_crop FOREIGN KEY (crop_id) REFERENCES crops(crop_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_ct_product FOREIGN KEY (recommended_product) REFERENCES products(product_id)
+        ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS animal_treatments (
+    treatment_id INT AUTO_INCREMENT PRIMARY KEY,
+    animal_id INT NOT NULL,
+    condition_name VARCHAR(150) NOT NULL,
+    recommended_product INT DEFAULT NULL,
+    instructions TEXT,                         -- renamed from `procedure`
+    CONSTRAINT fk_at_animal FOREIGN KEY (animal_id) REFERENCES animals(animal_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_at_product FOREIGN KEY (recommended_product) REFERENCES products(product_id)
+        ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+-- 🚨 Step 1: Drop child tables first (to remove FK dependencies)
+DROP TABLE IF EXISTS crop_treatments;
+DROP TABLE IF EXISTS animal_treatments;
+
+-- 🚨 Step 2: Drop parent tables if needed
+DROP TABLE IF EXISTS crops;
+DROP TABLE IF EXISTS animals;
+
+-- 🌱 Step 3: Recreate Crops
+CREATE TABLE crops (
+    crop_id INT AUTO_INCREMENT PRIMARY KEY,
+    crop_name VARCHAR(100) NOT NULL,      -- e.g., Maize, Beans
+    crop_type VARCHAR(100),               -- e.g., Cereal, Legume, Vegetable
+    season VARCHAR(100),                  -- e.g., March - June
+    region VARCHAR(100)                   -- e.g., Rift Valley
+) ENGINE=InnoDB;
+
+--  Step 4: Recreate Animals
+CREATE TABLE animals (
+    animal_id INT AUTO_INCREMENT PRIMARY KEY,
+    animal_name VARCHAR(100) NOT NULL,    -- e.g., Dairy Cow
+    animal_type VARCHAR(100),             -- e.g., Cattle, Poultry, Small Ruminant
+    region VARCHAR(100)                   -- e.g., Rift Valley
+) ENGINE=InnoDB;
+
+--  Step 5: Recreate Crop Treatments
+CREATE TABLE crop_treatments (
+    treatment_id INT AUTO_INCREMENT PRIMARY KEY,
+    crop_id INT NOT NULL,
+    condition_name VARCHAR(150) NOT NULL,
+    recommended_product INT DEFAULT NULL,
+    instructions TEXT,
+    CONSTRAINT fk_ct_crop FOREIGN KEY (crop_id) REFERENCES crops(crop_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_ct_product FOREIGN KEY (recommended_product) REFERENCES products(product_id)
+        ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+--  Step 6: Recreate Animal Treatments ---
+CREATE TABLE animal_treatments (
+    treatment_id INT AUTO_INCREMENT PRIMARY KEY,
+    animal_id INT NOT NULL,
+    condition_name VARCHAR(150) NOT NULL,
+    recommended_product INT DEFAULT NULL,
+    instructions TEXT,
+    CONSTRAINT fk_at_animal FOREIGN KEY (animal_id) REFERENCES animals(animal_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_at_product FOREIGN KEY (recommended_product) REFERENCES products(product_id)
+        ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+-- Insert crops
+INSERT INTO crops (crop_name, crop_type, season, region)
+VALUES 
+('Maize', 'Cereal', 'March - June', 'Rift Valley'),
+('Beans', 'Legume', 'April - July', 'Western'),
+('Tomatoes', 'Vegetable', 'August - November', 'Central');
+
+-- Insert animals
+INSERT INTO animals (animal_name, animal_type, region)
+VALUES
+('Dairy Cow', 'Cattle', 'Rift Valley'),
+('Broiler Chicken', 'Poultry', 'Central'),
+('Goat', 'Small Ruminant', 'Eastern');
+
+-- Insert crop treatment (make sure product_id exists in products first)
+INSERT INTO crop_treatments (crop_id, condition_name, recommended_product, instructions)
+VALUES (1, 'Fall Armyworm', 3, 'Spray Herbicide X early; repeat in 14 days if needed.');
+
+-- Insert animal treatment (make sure product_id exists in products first)
+INSERT INTO animal_treatments (animal_id, condition_name, recommended_product, instructions)
+VALUES (1, 'Worm Infestation', 5, 'Give Dewormer Y orally, repeat every 3 months.');
+--- market predication ---
+INSERT INTO market_predictions (region, product_id, prediction_date, predicted_price, confidence_level, notes)
+VALUES 
+('Nairobi', 1, '2025-10-01', 3200.00, 90.5, 'Expected increase due to short rains'),
+('Rift Valley', 2, '2025-10-01', 2500.00, 85.0, 'Stable maize seed prices predicted'),
+('Western', 3, '2025-10-01', 140.00, 80.0, 'Bean prices may drop after harvest');
+;
+
+--- create farmers calemder table ---
+CREATE TABLE IF NOT EXISTS farmers (
+    farmer_id INT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(150) NOT NULL,
+    phone_number VARCHAR(20) UNIQUE,
+    email VARCHAR(100),
+    region VARCHAR(100) NOT NULL,
+    county VARCHAR(100),
+    registration_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+  --- farmers calender added--- 
+  CREATE TABLE IF NOT EXISTS farmer_calendar (
+    reminder_id INT AUTO_INCREMENT PRIMARY KEY,
+    farmer_id INT NOT NULL,
+    crop_id INT DEFAULT NULL,
+    animal_id INT DEFAULT NULL,
+    title VARCHAR(150) NOT NULL,
+    description TEXT,
+    reminder_date DATE NOT NULL,
+    status ENUM('Pending','Completed') DEFAULT 'Pending',
+    CONSTRAINT fk_fc_farmer FOREIGN KEY (farmer_id) REFERENCES farmers(farmer_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_fc_crop FOREIGN KEY (crop_id) REFERENCES crops(crop_id)
+        ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_fc_animal FOREIGN KEY (animal_id) REFERENCES animals(animal_id)
+        ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
